@@ -75,3 +75,4 @@ Special note about naming: the earlier rules state, "Always PascalCase (factorie
 # REMEMBER
 
 - Add project-specific memories to this part of the document.
+- When changing control APIs or architectural conventions, update `docs/` and verify whether `skills/sullux-tui/SKILL.md` needs a corresponding update.

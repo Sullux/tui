@@ -54,7 +54,7 @@ const deploy = () => {
   if (fs.existsSync(deployDir)) fs.rmSync(deployDir, { recursive: true, force: true })
   fs.mkdirSync(deployDir, { recursive: true })
 
-  const copyDirs = ['lib', 'bin', 'src', 'dist', 'drivers', 'docs']
+  const copyDirs = ['lib', 'bin', 'src', 'dist', 'drivers', 'docs', 'skills']
   for (const dir of copyDirs) {
     const srcDir = path.join(root, dir)
     if (fs.existsSync(srcDir)) copyRecursiveSync(srcDir, path.join(deployDir, dir))

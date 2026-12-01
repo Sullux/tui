@@ -4,6 +4,12 @@ An enterprise-grade, declarative, component-driven User Interface framework desi
 
 `@sullux/tui` solves the complexity of terminal UI development by cleanly separating **markup structure and layout styling (expressed in logic-free YAML)** from **runtime behavior and event dispatching (expressed in pure, functional JavaScript)**.
 
+> **Using an AI coding agent?** Install the `@sullux/tui` skill with:
+> ```bash
+> npx skills add Sullux/tui
+> ```
+> Or, once `@sullux/tui` is installed, point your agent to `node_modules/@sullux/tui/skills/sullux-tui/SKILL.md`.
+
 ---
 
 ## Documentation
