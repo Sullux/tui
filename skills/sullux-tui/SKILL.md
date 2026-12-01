@@ -1,99 +1,129 @@
 ---
 name: sullux-tui
-description: Build terminal user interfaces (TUIs) using @sullux/tui declarative YAML views, JavaScript controllers, built-in controls (layout, scroll, input, caret, rich, border, image), and keyboard/focus routing. Use when creating, debugging, or modifying @sullux/tui apps, YAML layouts, custom controls, or TUI event handlers.
+description: Build terminal user interfaces (TUIs) using @sullux/tui declarative YAML views, JavaScript controllers, built-in controls (layout, canvas, scroll, stack, wrap, text, rich, input, caret, border, image), and keyboard/focus routing. Use when creating, debugging, or modifying @sullux/tui apps, YAML layouts, custom controls, or TUI event handlers.
 ---
 
-# @sullux/tui Skill
+# @sullux/tui
 
-`@sullux/tui` is a declarative, functional terminal UI framework built around YAML view trees, pure layout solvers, double-buffered ANSI rendering, and reactive JavaScript controllers.
-
-## Reference Documentation
-
-Detailed API specs and control property tables live in `references/docs/` (start with `references/docs/SUMMARY.md`). If `references/docs/` is not present in the workspace, check `node_modules/@sullux/tui/docs/`.
-
-* **Engine & Bindings**: `references/docs/developer-guide/tui-application-engine.md`, `references/docs/developer-guide/context-and-js-bindings.md`, `references/docs/developer-guide/markup-reference.md`
-* **Events & Focus**: `references/docs/developer-guide/events.md`, `references/docs/developer-guide/focus-and-navigation.md`, `references/docs/developer-guide/keyboard-engine.md`
-* **Controls**: `references/docs/built-in-controls/README.md`
+Declarative, functional terminal UI framework separating **logic-free YAML views** from **pure JS controllers**, with double-buffered ANSI rendering and alternate-screen TTY management.
 
 ---
 
-## 1. Bootstrapping an App
+## 1. Bootstrapping & App API
 
 ```js
 const path = require('node:path')
 const { Tui } = require('@sullux/tui')
 
 const app = Tui({
-  view: path.join(__dirname, 'view.yaml'), // file path or plain JS object
-  modules: { handlers },                  // virtual modules referenced via '@handlers:exportName'
+  view: path.join(__dirname, 'view.yaml'), // YAML filepath or plain JS object tree
+  modules: { handlers },                  // optional virtual modules for '@handlers:exportName'
   state: { focusedId: 'chatInput' },      // optional initial state
-  truecolor: true,                        // default true
-  autoFocus: true,                        // set false to skip auto-focusing first focusable node
+  truecolor: true,                        // 24-bit RGB output (default true; degrades safely)
+  autoFocus: true,                        // auto-focus first focusable node (default true)
+  stdin: process.stdin,                   // optional stream overrides (e.g. testing)
+  stdout: process.stdout,
 })
 
+app.onExit((err) => { /* optional teardown hook */ })
 app.start()
 ```
 
-* `Tui` enters the alternate screen buffer, enables raw mode, bracketed paste, and CSI-u/Kitty enhanced keyboard protocols, and restores the terminal cleanly on `app.stop()` / `SIGINT` / `SIGTERM`.
-* Call `ctx.triggerRedraw()` (or `ctx.redraw()`) after mutating application state inside event handlers.
+* **`app.start()`**: Enters alternate screen buffer, hides hardware cursor, enables raw mode, bracketed paste, and Kitty/CSI-u keyboard protocols, auto-focuses first focusable element (unless `autoFocus: false` or `state.focusedId` is set), and draws initial frame.
+* **`app.stop(err)`**: Restores main screen buffer/cursor, cleans up listeners, and calls `onExit` callbacks. Automatically wired to `SIGINT`/`SIGTERM`.
+* **`app.redraw()`**: Microtask-coalesced (`setImmediate`) redraw. Always call `ctx.triggerRedraw()` (or `app.redraw()`) after mutating state in handlers.
+* **Properties**: `app.ctx`, `app.compiler`, `app.loader`.
 
 ---
 
-## 2. Declarative YAML & Sigil Resolution
+## 2. YAML Markup, Sigils & Data Types
 
-YAML views are logic-free. Dynamic behavior uses three sigils:
+Views use zero-hoisting lexical scoping: `templates`, `classes`, and variables live strictly on the node where defined and resolve upward through `node.parent`.
 
-* **`@module:export` (JS Interception)**:
-  * Resolves relative file paths (`'@./handlers.js:fn'`) or registered virtual modules (`'@handlers:fn'`).
-  * **Dynamic properties** (any non-`on*` property except `format`, e.g. `text`, `inner`, `bg`, `isVisible`, `scroll`, `ensureVisible`): evaluated during every redraw with `(scopedCtx)` and flattened if returning arrays.
-  * **Event callbacks** (`onKey`, `onKeyPreview`, `onKeyBubble`, `onChange`, `onSubmit`, `onScroll`, `onFocus`, `onBlur`) and `format`: preserved as functions and invoked at runtime with `(ctx, payload)`.
-* **`$module:export` (Parameterized Invocation)**:
-  * Invokes `export(ctx, args)` where the YAML key's value is passed as `args`.
-* **`:path.to.value` (Lexical Walk-Up)**:
-  * Walks up `node.parent` to resolve local `templates`, `classes`, or theme variables (e.g. `fg: ':theme.accent'`).
-* **Sizing & Colors**:
-  * Dimensions accept integer cells, `'50%'`, `'fill'`, `'content'`, or `'auto'`.
-  * Colors accept hex (`'#7aa2f7'`), standard names (`'cyan'`), or fallback chains (`['#7aa2f7', 'blue']`).
-  * Setting `isVisible: false` collapses layout bounds to `0` and skips rendering.
+### Special Node Properties
+* **`type`**: Looks up `:templates.<name>` upward; falls back to built-in controls (`layout`, `scroll`, `text`, etc.).
+* **`class`**: String or array (`class: [card, selected]`); looks up `:classes.<name>` upward and deep-merges left-to-right.
+* **`templates` / `classes`**: Local dictionaries of reusable node templates or style/prop bags.
+* **`isVisible`**: Boolean (or `@fn`). `false` collapses layout bounds to `0` and skips rendering.
+* **`id` / `tags` / `order` / `focusable` / `disabled`**: Identity, tag array, focus sort weight, focusability (`focusable: true` / `canFocus: true`), and recursive subtree disabling (`disabled: true` / `enabled: false`).
 
----
+### Sigils & Imports
+* **`@module:export` (JS Interception)**: Resolves relative file paths (`'@./handlers.js:fn'`) or registered virtual modules (`'@handlers:fn'`).
+  * **Static/computed props** (`text`, `inner`, `bg`, `isVisible`, `scroll`, `ensureVisible`, `disabled`, etc.): evaluated on every redraw compile pass with `(scopedCtx)` and flattened if returning arrays.
+  * **Callbacks** (any `on*` prop such as `onKey`, `onKeyPreview`, `onKeyBubble`, `onChange`, `onSubmit`, `onScroll`, `onFocus`, `onBlur`, plus `format`): preserved as functions and invoked at runtime as `fn(ctx, payload)`.
+* **`$module:export` (Parameterized Invocation)**: Key is `'$handlers:makeItems'`, value is `args` (resolved YAML object). Invokes `export(ctx, args)` on redraw.
+* **`:path.to.value` (Lexical Walk-Up)**: Resolves nested properties up `node.parent` (e.g. `fg: ':theme.accent'`, `classes: { selected: ':classes.indigo' }`).
+* **YAML Imports & Splatting**:
+  * In `templates`/`classes`: `'@./theme.yaml': '*'` splats all exports; `'@./theme.yaml': [panel, { btn: myBtn }]` imports selectively; `ui: '@./ui.yaml'` namespaces.
+  * Inline node: `type: '@./parts.yaml:header'`.
+  * In `inner` arrays: `'- "@./header.yaml"'` embeds; `'- "@./items.yaml": "*"'` spreads array fragments.
 
-## 3. Built-In Controls Overview
-
-| Control | Purpose & Key Notes | Reference |
-|---|---|---|
-| `layout` | Vertical/horizontal flex stack (`direction`, `fill`, `content`). | `references/docs/built-in-controls/layout.md` |
-| `scroll` | Clipped viewport (`id`, `direction`, `scroll`, `ensureVisible`, `scrollPadding`, `onScroll`). | `references/docs/built-in-controls/scroll.md` |
-| `border` | Box outline (`single`, `rounded`, `double`, `borderFg`) with inset padding. | `references/docs/built-in-controls/border.md` |
-| `canvas` / `stack` / `wrap` | Absolute `x`/`y`, stacked overlay, and wrapping flow containers. | `references/docs/built-in-controls/README.md` |
-| `text` | Aligned/wrapped text (`wrap`, `align`, `valign`). | `references/docs/built-in-controls/text.md` |
-| `rich` | Inline styled text spans flowing and wrapping cleanly inside containers. | `references/docs/built-in-controls/rich.md` |
-| `input` | Single/multi-line editor (`id`, `wrap`, `maxHeight`, `submitMode`, `clearOnSubmit`, `placeholder`, `format`, `onChange`, `onSubmit`). | `references/docs/built-in-controls/input.md` |
-| `caret` | Cursor inside `input` (`invert`, `bar`, `underline`, `block`, or custom control). | `references/docs/built-in-controls/caret.md` |
-| `image` | PNG/GIF/JPEG/SVG rendering (`scale: 'fit' \| 'stretch'`, Kitty/Sixel). | `references/docs/built-in-controls/image.md` |
+### Types & Shorthands
+* **Measure**: integer cells (`10`), percentage (`'50%'`), `'fill'`, `'content'`, or fallback array (`['100%', 10]`).
+* **Size**: `Measure` (both axes), `[w, h]`, or `{ width, height }` / `{ w, h }`.
+* **Margin / Padding**: `Measure` (all 4), `[x, y]`, `[l, t, r, b]`, or `{ left, top, right, bottom }` / `{ h, v }`. Adjacent sibling layout margins collapse to the larger margin.
+* **Alignment**: `halign` (`'left'|'l'`, `'right'|'r'`, `'center'|'c'`, `'stretch'|'s'`), `valign` (`'top'|'t'`, `'bottom'|'b'`, `'middle'|'m'`, `'stretch'|'s'`).
+* **Orientation**: `'vertical'|'v'` or `'horizontal'|'h'`.
+* **Color**: hex `'#7aa2f7'`, ANSI 4-bit (`'black'`, `'red'`, `'green'`, `'yellow'`, `'blue'`, `'magenta'`, `'cyan'`, `'white'`), ANSI 8-bit (`'color16'`..`'color255'`), 32-bit ARGB int, or preference fallback chain `['#7aa2f7', 'blue']`.
 
 ---
 
-## 4. Context (`ctx`), Focus, & Key Dispatch
+## 3. Built-In Controls Reference
 
-* **Lookup & Focus**: `ctx.elementById(id)`, `ctx.elementsTagged(tag)`, `ctx.elementsMatching(fn)`, `ctx.setFocus(id)`, `ctx.focusNext()`, `ctx.focusPrev()`, `ctx.focusedId`.
-* **Geometry**: `ctx.measureInnerWidth(node)`, `ctx.measureInnerHeight(node)`, `ctx.getPadding(node)`, `ctx.getMargin(node)`.
-* **Event Pipeline**: `onKeyPreview` (root -> target capture) -> `onKey` (target) -> `onKeyBubble` (target -> root bubble).
-  * Call `event.stopPropagation()` to halt further phases.
-  * Unhandled `Ctrl+C` and `Ctrl+Q` exit the process; handled ones (`preventDefault()` / `stopPropagation()`) stay open (e.g. `input` clears text on `Ctrl+C` without exiting).
-  * Bracketed pastes arrive as `event.key === 'paste'` with `event.text`.
+All controls inherit styling (`fg`, `bg`, `bold`, `italic`, `underline`), `margin`, `isVisible`, `id`, `tags`, `focusable`, `disabled`, `order`, and lifecycle/key/focus events.
+
+### Container Controls
+* **`layout`**: Sequential flex container.
+  * Props: `direction` (`'vertical'` default), `padding`, `bg`, `inner`.
+  * Child sizing: primary axis defaults to `'content'` except **last child defaults to `'fill'`**; cross axis defaults to `'fill'`.
+* **`stack`**: Same as `layout` (`direction` default `'vertical'`, `padding`, `bg`, `inner`), except primary and cross axes default to `'content'`.
+* **`canvas`**: Absolute positioning container (`padding`, `bg`, `inner`). Children use `x`, `y`, `width`, `height` relative to parent inner box.
+* **`wrap`**: Wrapping flow container (`direction`: `'horizontal'` default wraps rows downward; `'vertical'` wraps columns rightward), `padding`, `bg`, `inner`.
+* **`border`**: Frame box (`borderStyle`: `'single'` | `'double'` | `'rounded'`, `borderFg`, `borderBg`, `padding`, `bg`, `inner`) that automatically insets child coordinates by 1 cell on each side.
+* **`scroll`**: Clipped viewport with automatic scroll clamping and redraw persistence.
+  * **`id`**: When set, `ControlCompiler` preserves `effectiveScroll` across redraws whenever `scroll` is `undefined` (enables seamless unpinning from `Infinity`).
+  * **`direction`**: `'vertical'` (`'v'`, default) | `'horizontal'` (`'h'`).
+  * **`scroll`**: `number | undefined`. Clamped to `[0, maxScroll]`. `Infinity` pins to end and overrides `ensureVisible`. `undefined` preserves previous `effectiveScroll` and lets `ensureVisible` nudge minimally.
+  * **`ensureVisible`**: `string` (matches any visible descendant `id`, including nested children) | `number` (direct child index) | `{ id | tag | match }` | `false` (disables) | `undefined` (scans descendants for `ensureVisible: true` or `scrollIntoView: true`). Skips `isVisible: false` and nested `scroll` interiors; aligns oversized targets' start edge to viewport start.
+  * **`scrollPadding`**: `number` (default `0`) — minimum margin kept between `ensureVisible` target and viewport edge.
+  * **Node metadata** (available after layout): `node.contentSize` (`{ width, height }`), `node.maxScroll`, `node.effectiveScroll`.
+  * **Event**: `onScroll(ctx, { scroll, effectiveScroll, maxScroll, contentSize })` fires when `effectiveScroll` changes.
+
+### Content & Input Controls
+* **`text`**: Aligned/wrapped text (`text` / `value`, `wrap: boolean`, `halign`, `valign`, `bold`, `italic`, `underline`, `fg`, `bg`). Defaults to `'content'` size.
+* **`rich`**: Inline flow paragraph (`inner` array of span objects `{ text, fg, bg, bold, italic, underline }` and/or inline controls like `border`/`image`). Inherits parent `fg`/`bg`/style traits and wraps cleanly across lines.
+* **`input`**: Single-line or auto-growing multi-line editor (automatically focusable unless `focusable: false`).
+  * **Core**: `id` (required to preserve `value`, `cursor`, `scrollX`, `scrollY` across redraws), `value` / `text`, `cursor` (0-indexed), `placeholder`, `placeholderStyle` (`{ fg, bg, italic, bold, ... }`), `mask` (e.g. `'*'`), `maxLength`, `readOnly` / `disabled`.
+  * **Wrapping & Submit**: `multiline` (`false` default), `wrap` (`false` default; pairs with `height: content`), `maxHeight` (cap when auto-growing), `submitMode` (`'enter'` default: `Enter` submits & `Shift/Alt+Enter` inserts `\n`; `'ctrl+enter'`: `Enter` inserts `\n` & `Ctrl+Enter` submits), `clearOnSubmit` (`true` default).
+  * **Caret & Formatting**: `caret` (`string | boolean | object`, e.g. `'█'`, `{ mode: 'invert' }`), `unfocusedCaret` (standby caret when blurred), `format` / `onFormat`: `(text, cursor, ctx) => Array<{ text, fg, bg, bold, ... }>`.
+  * **Built-in keys**: `left`/`right`, `ctrl|alt+left/right` (word jump), `home`/`ctrl+a`, `end`/`ctrl+e`, `up`/`down` (wrapped/multiline), `backspace`/`delete`, `ctrl+backspace`/`ctrl+w`, `ctrl+delete`/`alt+d`, `ctrl+u`/`ctrl+k`, `ctrl+c` (clears input without exiting), `paste` (preserves newlines without premature submit).
+  * **Events**: `onChange(ctx, { value, cursor, prevValue })`, `onSubmit(ctx, { value })`.
+* **`caret`**: Cursor control used standalone or inside `input.caret` (`mode`: `'invert'` | `'block'` | `'bar'` | `'underline'`, `char`, `width`, `height`, `fg`, `bg`, `bold`, `italic`, `underline`, `invert`, `isVisible`).
+* **`image`**: Kitty Graphics (`\x1b_G`) raster & inline SVG renderer (`src` / `file` filepath or inline `<svg>...</svg>` via `text`/`src`, `scale` / `mode`: `'fit'` | `'stretch'` | `'zoom'` | `'none'`, `bg`). Missing/unloaded assets render fallback placeholder.
 
 ---
 
-## 5. High-Leverage Patterns & Gotchas
+## 4. Context (`ctx`), Focus & Keyboard Events
 
-1. **Always give stateful `input` and `scroll` controls an `id`:**
-   `ControlCompiler` recompiles the tree on every redraw and uses `ctx.elementById(id)` to carry over `input` (`value`, `cursor`, `scrollX`, `scrollY`) and `scroll` (`effectiveScroll`) state across frames.
-2. **Never hand-estimate wrapped heights for scrolling:**
-   For sticky-bottom + item navigation, bind `scroll` to `Infinity` when pinned and `undefined` when unpinned, and set `ensureVisible` (a target node ID on `scroll`, or `ensureVisible: true` on the selected card). `scroll` uses exact laid-out wrapped coordinates and preserves the previous `effectiveScroll` on unpinning.
-3. **Auto-growing chat inputs:**
-   Set `height: content`, `wrap: true`, and `maxHeight: 6` on `input` inside a `layout` above a `height: fill` scroll pane—the input expands dynamically up to `maxHeight` while shrinking the sibling pane.
-4. **Parent background inheritance in `rich` / `text`:**
-   Set `bg` on the enclosing container (`layout` / `border`) rather than individual spans so padded blocks render as solid backgrounds with no jagged text-cell edges.
-5. **Custom controls:**
-   Implement `{ onMeasure(node, constraints), onLayout(node, innerBox), onRender(node, grid) }` and register via `ControlCompiler` / `customLayouts` or attach as `control` on a node.
+### `ctx` API
+* **Element lookup**: `ctx.elementById(id)`, `ctx.elementsTagged(tag)`, `ctx.elementsMatching(fn)`, `ctx.element` / `ctx._`, `ctx.parent`.
+* **Focus**: `ctx.focusedId`, `ctx.setFocus(id)` (triggers `onBlur`/`onFocus` + redraw), `ctx.focusNext()`, `ctx.focusPrev()`.
+* **Geometry**: `ctx.measureInnerWidth(node = ctx.element)`, `ctx.measureInnerHeight(node = ctx.element)`, `ctx.getPadding(node)`, `ctx.getMargin(node)`.
+* **Redraw**: `ctx.triggerRedraw()`.
+* **Text & Types**: `ctx.breakAfterChar(text, maxLen)`, `ctx.visualWidth(text)`, `ctx.isWideChar(ch)`, `ctx.sanitizeText(text)`, `ctx.parseMeasure`, `ctx.parseSize`, `ctx.parseMargin`, `ctx.parsePoint`, `ctx.parseBounds`, `ctx.parseOrientation`, `ctx.parseHAlign`, `ctx.parseVAlign`, `ctx.parseColor`.
+
+### Focus & Keyboard Pipeline
+* **Focus order**: Lexicographical sort of ancestor `order` paths (`[parentOrder, childOrder]`). `node.hasFocus` is `true` on focused node; `node.containsFocus` is `true` on focused node and all ancestors (great for `[ ':bg', ':containsFocus', 'blue' ]`).
+* **Three-phase dispatch**: `onKeyPreview` (root -> target capture) -> `onKey` (focused target) -> `onKeyBubble` (target -> root bubble).
+* **Event payload**: `{ key, char, ctrl, alt, shift, sequence, targetId, stopPropagation(), preventDefault() }`. Bracketed pastes arrive as `key === 'paste'` with `event.text`.
+* **Exit keys**: Unhandled `ctrl+c` and `ctrl+q` stop the `Tui` app; calling `event.preventDefault()` or `event.stopPropagation()` cancels exit.
+
+---
+
+## 5. Custom Controls & Best Practices
+
+* **Custom controls**: Provide `{ onMeasure(node, constraints, ctx), onLayout(node, innerBox, ctx), onRender(node, grid, ctx) }` on a node or register via `ControlCompiler` custom types. `onMeasure` returns `{ width, height }`.
+* **Always assign an `id` to stateful `input` and `scroll` controls**: `ControlCompiler` recompiles the view tree each frame and preserves `input` (`value`, `cursor`, `scrollX`, `scrollY`) and `scroll` (`effectiveScroll`) state by `id`.
+* **Never estimate wrapped heights in JS for scrolling**: Keep `scroll` pinned with `Infinity` and unpin by returning `undefined` paired with `ensureVisible: selectedId`. `scroll` uses exact laid-out coordinates.
+* **Auto-growing chat composer**: Put an `input` with `height: content`, `wrap: true`, `maxHeight: 6` inside a `layout` below a `height: fill` `scroll` pane.
+* **Container backgrounds for `rich`/`text`**: Set `bg` on the enclosing `layout`/`border` rather than only on text spans so multi-line blocks paint solid rectangular backgrounds.
