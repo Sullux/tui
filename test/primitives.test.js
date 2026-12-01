@@ -190,6 +190,33 @@ test('Primitives - paints styled wrapping rich text flow with inherited parent t
   assert.strictEqual(grid[1][9].style, greenStyle) // "green!" (starts at index 9)
 })
 
+test('Primitives - preserves blank lines and paragraphs on double newlines in rich control', () => {
+  const rawNode = {
+    id: 'richMultiPara',
+    type: 'rich',
+    width: 20,
+    height: 4,
+    inner: [
+      { text: 'First line\n\nSecond paragraph' }
+    ]
+  }
+
+  const compiler = ControlCompiler()
+  const compiled = compiler.compileNode(rawNode)
+  solveLayout(compiled, { x: 0, y: 0, width: 20, height: 4 })
+
+  const grid = createMockGrid(20, 4, '.')
+  paintNode(grid, compiled)
+
+  const line0 = grid[0].map(c => c.char).join('').replaceAll('.', ' ').trim()
+  const line1 = grid[1].map(c => c.char).join('').replaceAll('.', ' ').trim()
+  const line2 = grid[2].map(c => c.char).join('').replaceAll('.', ' ').trim()
+
+  assert.strictEqual(line0, 'First line')
+  assert.strictEqual(line1, '') // Empty blank line preserved!
+  assert.strictEqual(line2, 'Second paragraph')
+})
+
 test('Primitives - compiles inline SVG with variable substitution and rsvg-convert', () => {
   const rawNode = {
     id: 'svgIcon',

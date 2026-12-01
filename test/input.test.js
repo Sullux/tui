@@ -222,6 +222,31 @@ test('Input Control - formatting callback renders styled spans', () => {
   assert.strictEqual(grid[0][4].char, ' ')
 })
 
+test('input-utils - wrapped input respects visible lines on up/down and home/end', () => {
+  const node = {
+    value: 'The quick brown fox jumps over the lazy dog',
+    cursor: 20, // Inside "jumps" on line 1
+    wrap: true,
+    box: { width: 16, height: 5 }, // wraps every ~15 chars
+  }
+
+  // Home moves to start of current visible line
+  handleInputKey(node, { key: 'home' })
+  assert.strictEqual(node.cursor, 16) // Start of "fox jumps..."
+
+  // End moves to end of current visible line
+  handleInputKey(node, { key: 'end' })
+  assert.strictEqual(node.cursor, 30) // End of "fox jumps over"
+
+  // Up moves to previous visible line at same column
+  handleInputKey(node, { key: 'up' })
+  assert.strictEqual(node.cursor, 14) // End of line 0 ("The quick brown")
+
+  // Down moves to next visible line
+  handleInputKey(node, { key: 'down' })
+  assert.strictEqual(node.cursor, 30)
+})
+
 test('Input Control - Tui application integration with focus and live typing', async () => {
   const { Readable, Writable } = require('node:stream')
   const { Tui } = require('../index')
