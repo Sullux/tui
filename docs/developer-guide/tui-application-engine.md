@@ -12,6 +12,9 @@ Pass configuration options to the `Tui(options)` factory:
 * **`state`** (`object`): Optional initial application state (such as `focusedId`).
 * **`modules`** (`object`): Registered dictionary of in-memory virtual JavaScript modules to enable dependency injection without file I/O.
 * **`truecolor`** (`boolean`): Enables 24-bit Truecolor RGB escape output (defaults to `true`). Low-capability terminals automatically degrade to standard ANSI colors.
+* **`mouse`** (`boolean`): Enables SGR mouse tracking (`\x1b[?1000h\x1b[?1006h`) on `start()` and restores on exit (defaults to `true`).
+* **`mouseDrag`** (`boolean`): Enables button-drag mouse motion tracking (`\x1b[?1002h`) when `mouse` is enabled (defaults to `false`).
+* **`autoFocus`** (`boolean`): Automatically focuses the first focusable element on `start()` unless `state.focusedId` is set (defaults to `true`).
 * **`stdin`** (`Readable`): Standard input TTY stream (defaults to `process.stdin`).
 * **`stdout`** (`Writable`): Standard output TTY stream (defaults to `process.stdout`).
 
@@ -21,7 +24,7 @@ Pass configuration options to the `Tui(options)` factory:
 
 An initialized `app` instance exposes the following methods and properties:
 
-* **`app.start()`**: Enters the terminal's Alternate Screen Buffer (`\x1b[?1049h`), hides the hardware cursor (`\x1b[?25l`), enables raw mode stdin, focuses the first focusable element, and performs the initial double-buffered redraw.
+* **`app.start()`**: Enters the terminal's Alternate Screen Buffer (`\x1b[?1049h`), hides the hardware cursor (`\x1b[?25l`), enables raw mode stdin, bracketed paste, enhanced keyboard protocols, and SGR mouse tracking (unless `mouse: false`), focuses the first focusable element, and performs the initial double-buffered redraw.
 * **`app.stop(err)`**: Restores the main terminal screen buffer (`\x1b[?1049l`), restores the hardware cursor (`\x1b[?25h`), cleanly releases stdin/stdout listeners, and invokes registered exit callbacks.
 * **`app.redraw()`**: Microtask-batched rendering queue scheduler. Rapid consecutive requests are coalesced into a single `setImmediate` microtask context.
 * **`app.onExit(callback)`**: Registers an exit listener `callback(err)` triggered during teardown.

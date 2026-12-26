@@ -20,6 +20,8 @@ const app = Tui({
   modules: { handlers },                  // optional virtual modules for '@handlers:exportName'
   state: { focusedId: 'chatInput' },      // optional initial state
   truecolor: true,                        // 24-bit RGB output (default true; degrades safely)
+  mouse: true,                            // SGR mouse & wheel tracking (default true)
+  mouseDrag: false,                       // button-drag mouse motion tracking (default false)
   autoFocus: true,                        // auto-focus first focusable node (default true)
   stdin: process.stdin,                   // optional stream overrides (e.g. testing)
   stdout: process.stdout,
@@ -29,7 +31,7 @@ app.onExit((err) => { /* optional teardown hook */ })
 app.start()
 ```
 
-* **`app.start()`**: Enters alternate screen buffer, hides hardware cursor, enables raw mode, bracketed paste, and Kitty/CSI-u keyboard protocols, auto-focuses first focusable element (unless `autoFocus: false` or `state.focusedId` is set), and draws initial frame.
+* **`app.start()`**: Enters alternate screen buffer, hides hardware cursor, enables raw mode, bracketed paste, Kitty/CSI-u keyboard protocols, and SGR mouse tracking (when `mouse !== false`), auto-focuses first focusable element (unless `autoFocus: false` or `state.focusedId` is set), and draws initial frame.
 * **`app.stop(err)`**: Restores main screen buffer/cursor, cleans up listeners, and calls `onExit` callbacks. Automatically wired to `SIGINT`/`SIGTERM`.
 * **`app.redraw()`**: Microtask-coalesced (`setImmediate`) redraw. Always call `ctx.triggerRedraw()` (or `app.redraw()`) after mutating state in handlers.
 * **Properties**: `app.ctx`, `app.compiler`, `app.loader`.
@@ -51,7 +53,7 @@ Views use zero-hoisting lexical scoping: `templates`, `classes`, and variables l
 * **`@module:export` (JS Interception)**: Resolves relative file paths (`'@./handlers.js:fn'`) or registered virtual modules (`'@handlers:fn'`).
   * **Static/computed props** (`text`, `inner`, `bg`, `isVisible`, `scroll`, `ensureVisible`, `disabled`, etc.): evaluated on every redraw compile pass with `(scopedCtx)` and flattened if returning arrays.
   * **Callbacks** (any `on*` prop such as `onKey`, `onKeyPreview`, `onKeyBubble`, `onChange`, `onSubmit`, `onScroll`, `onFocus`, `onBlur`, plus `format`): preserved as functions and invoked at runtime as `fn(ctx, payload)`.
-* **`$module:export` (Parameterized Invocation)**: Key is `'$handlers:makeItems'`, value is `args` (resolved YAML object). Invokes `export(ctx, args)` on redraw.
+* **`$module:export` (Parameterized Invocation)**: Key is `'$handlers:makeItems'` (file paths or virtual `modules` aliases), value is `args` (resolved YAML object). Invokes `export(ctx, args)` on redraw.
 * **`:path.to.value` (Lexical Walk-Up)**: Resolves nested properties up `node.parent` (e.g. `fg: ':theme.accent'`, `classes: { selected: ':classes.indigo' }`).
 * **YAML Imports & Splatting**:
   * In `templates`/`classes`: `'@./theme.yaml': '*'` splats all exports; `'@./theme.yaml': [panel, { btn: myBtn }]` imports selectively; `ui: '@./ui.yaml'` namespaces.
@@ -64,13 +66,13 @@ Views use zero-hoisting lexical scoping: `templates`, `classes`, and variables l
 * **Margin / Padding**: `Measure` (all 4), `[x, y]`, `[l, t, r, b]`, or `{ left, top, right, bottom }` / `{ h, v }`. Adjacent sibling layout margins collapse to the larger margin.
 * **Alignment**: `halign` (`'left'|'l'`, `'right'|'r'`, `'center'|'c'`, `'stretch'|'s'`), `valign` (`'top'|'t'`, `'bottom'|'b'`, `'middle'|'m'`, `'stretch'|'s'`).
 * **Orientation**: `'vertical'|'v'` or `'horizontal'|'h'`.
-* **Color**: hex `'#7aa2f7'`, ANSI 4-bit (`'black'`, `'red'`, `'green'`, `'yellow'`, `'blue'`, `'magenta'`, `'cyan'`, `'white'`), ANSI 8-bit (`'color16'`..`'color255'`), 32-bit ARGB int, or preference fallback chain `['#7aa2f7', 'blue']`.
+* **Color**: hex `'#7aa2f7'`, ANSI 4-bit (`'black'`..`'white'`, `'default'`, `'brightBlack'`/`'gray'`/`'grey'`..`'brightWhite'`), ANSI 8-bit (`'color0'`..`'color255'`), 32-bit ARGB int, or preference fallback chain `['#7aa2f7', 'blue']`.
 
 ---
 
 ## 3. Built-In Controls Reference
 
-All controls inherit styling (`fg`, `bg`, `bold`, `italic`, `underline`), `margin`, `isVisible`, `id`, `tags`, `focusable`, `disabled`, `order`, and lifecycle/key/focus events.
+All controls inherit styling (`fg`, `bg`, `bold`, `dim`, `italic`, `underline`, `invert`), `margin`, `clip` (`clip: true` on containers), `isVisible`, `id`, `tags`, `focusable`, `disabled`, `order`, and lifecycle/key/mouse/focus events.
 
 ### Container Controls
 * **`layout`**: Sequential flex container.
@@ -86,12 +88,13 @@ All controls inherit styling (`fg`, `bg`, `bold`, `italic`, `underline`), `margi
   * **`scroll`**: `number | undefined`. Clamped to `[0, maxScroll]`. `Infinity` pins to end and overrides `ensureVisible`. `undefined` preserves previous `effectiveScroll` and lets `ensureVisible` nudge minimally.
   * **`ensureVisible`**: `string` (matches any visible descendant `id`, including nested children) | `number` (direct child index) | `{ id | tag | match }` | `false` (disables) | `undefined` (scans descendants for `ensureVisible: true` or `scrollIntoView: true`). Skips `isVisible: false` and nested `scroll` interiors; aligns oversized targets' start edge to viewport start.
   * **`scrollPadding`**: `number` (default `0`) — minimum margin kept between `ensureVisible` target and viewport edge.
+  * **`wheelStep`**: `number` (default `3`) — cells per mouse-wheel tick; wheeling up when `scroll: Infinity` auto-unpins until wheeled back to `maxScroll` or re-pinned.
   * **Node metadata** (available after layout): `node.contentSize` (`{ width, height }`), `node.maxScroll`, `node.effectiveScroll`.
-  * **Event**: `onScroll(ctx, { scroll, effectiveScroll, maxScroll, contentSize })` fires when `effectiveScroll` changes.
+  * **Event**: `onScroll(ctx, { scroll, effectiveScroll, maxScroll, contentSize, source? })` fires when `effectiveScroll` changes.
 
 ### Content & Input Controls
-* **`text`**: Aligned/wrapped text (`text` / `value`, `wrap: boolean`, `halign`, `valign`, `bold`, `italic`, `underline`, `fg`, `bg`). Defaults to `'content'` size.
-* **`rich`**: Inline flow paragraph (`inner` array of span objects `{ text, fg, bg, bold, italic, underline }` and/or inline controls like `border`/`image`). Inherits parent `fg`/`bg`/style traits and wraps cleanly across lines.
+* **`text`**: Aligned/wrapped text (`text` / `value`, `ansi: boolean`, `wrap: boolean`, `halign`, `valign`, `bold`, `dim`, `italic`, `underline`, `invert`, `fg`, `bg`). Defaults to `'content'` size; `ansi: true` parses `\x1b[...m` via `parseAnsiSpans` (preserving `wrap: false` and alignment by default; delegating to `rich` when `wrap: true`).
+* **`rich`**: Inline flow paragraph (`inner` array of span objects `{ text, fg, bg, bold, dim, italic, underline, invert, ansi }`, strings, and/or inline controls like `border`/`image`). Set `ansi: true` to parse SGR sequences across child items. Inherits parent `fg`/`bg`/style traits and wraps cleanly across lines.
 * **`input`**: Single-line or auto-growing multi-line editor (automatically focusable unless `focusable: false`).
   * **Core**: `id` (required to preserve `value`, `cursor`, `scrollX`, `scrollY` across redraws), `value` / `text`, `cursor` (0-indexed), `placeholder`, `placeholderStyle` (`{ fg, bg, italic, bold, ... }`), `mask` (e.g. `'*'`), `maxLength`, `readOnly` / `disabled`.
   * **Wrapping & Submit**: `multiline` (`false` default), `wrap` (`false` default; pairs with `height: content`), `maxHeight` (cap when auto-growing), `submitMode` (`'enter'` default: `Enter` submits & `Shift/Alt+Enter` inserts `\n`; `'ctrl+enter'`: `Enter` inserts `\n` & `Ctrl+Enter` submits), `clearOnSubmit` (`true` default).
@@ -112,11 +115,12 @@ All controls inherit styling (`fg`, `bg`, `bold`, `italic`, `underline`), `margi
 * **Redraw**: `ctx.triggerRedraw()`.
 * **Text & Types**: `ctx.breakAfterChar(text, maxLen)`, `ctx.visualWidth(text)`, `ctx.isWideChar(ch)`, `ctx.sanitizeText(text)`, `ctx.parseMeasure`, `ctx.parseSize`, `ctx.parseMargin`, `ctx.parsePoint`, `ctx.parseBounds`, `ctx.parseOrientation`, `ctx.parseHAlign`, `ctx.parseVAlign`, `ctx.parseColor`.
 
-### Focus & Keyboard Pipeline
+### Focus, Keyboard & Mouse Pipeline
 * **Focus order**: Lexicographical sort of ancestor `order` paths (`[parentOrder, childOrder]`). `node.hasFocus` is `true` on focused node; `node.containsFocus` is `true` on focused node and all ancestors (great for `[ ':bg', ':containsFocus', 'blue' ]`).
-* **Three-phase dispatch**: `onKeyPreview` (root -> target capture) -> `onKey` (focused target) -> `onKeyBubble` (target -> root bubble).
-* **Event payload**: `{ key, char, ctrl, alt, shift, sequence, targetId, stopPropagation(), preventDefault() }`. Bracketed pastes arrive as `key === 'paste'` with `event.text`.
+* **Keyboard three-phase dispatch**: `onKeyPreview` (root -> target capture) -> `onKey` (focused target) -> `onKeyBubble` (target -> root bubble).
+* **Keyboard event payload**: `{ key, char, ctrl, alt, shift, sequence, targetId, stopPropagation(), preventDefault() }`. Bracketed pastes arrive as `key === 'paste'` with `event.text`.
 * **Exit keys**: Unhandled `ctrl+c` and `ctrl+q` stop the `Tui` app; calling `event.preventDefault()` or `event.stopPropagation()` cancels exit.
+* **Mouse & wheel dispatch**: SGR sequences hit-test `vdomRoot` front-to-back (respecting `isVisible`, `disabled`, and `clip`) and bubble `onMouseDown`, `onMouseUp`, `onClick` (matching down+up on same node), `onWheel`, and `onMouseMove` with `{ type, x, y, button, delta, axis?, shift, alt, ctrl, target, targetId, stopPropagation(), preventDefault() }`. Default left `mousedown` focuses nearest focusable ancestor (and positions `input` cursor); default `wheel` scrolls nearest `scroll` ancestor.
 
 ---
 

@@ -39,6 +39,31 @@ When a keyboard event occurs, the `payload` passed to `(ctx, payload)` contains:
 
 ---
 
+## 1.5 Mouse & Scroll-Wheel Events
+
+When `options.mouse !== false`, SGR mouse events (`\x1b[<Cb;Cx;Cy(M|m)`) are hit-tested against `vdomRoot` in reverse paint order (front-to-back), respecting `isVisible !== false`, `disabled !== true`, and `clip` bounds, then bubbled from the deepest hit `target` upward to root.
+
+### Mouse Event Properties
+
+* **`type`**: `'mousedown'` | `'mouseup'` | `'click'` | `'wheel'` | `'mousemove'`
+* **`x`** | **`y`**: 0-indexed terminal cell coordinates.
+* **`button`**: `'left'` | `'middle'` | `'right'` | `null`
+* **`delta`**: `-1` | `1` | `0` (for `'wheel'` events).
+* **`axis`**: `'vertical'` | `'horizontal'` (present on `'wheel'` events).
+* **`shift`** | **`alt`** | **`ctrl`**: Boolean modifier flags.
+* **`target`** | **`targetId`**: Hit node reference and `id` (or `null`).
+* **`stopPropagation()`** | **`preventDefault()`**: Halts bubbling or cancels default focus/cursor/scroll handling.
+
+### Mouse Handlers & Default Behavior
+
+* **`onMouseDown(ctx, event)`**: Bubbles on press. Unless `preventDefault()` is called, left `mousedown` focuses the nearest focusable ancestor and positions `input` cursors at `(x, y)`.
+* **`onMouseUp(ctx, event)`**: Bubbles on release.
+* **`onClick(ctx, event)`**: Bubbles after `mouseup` when `mousedown` and `mouseup` match on the same node.
+* **`onWheel(ctx, event)`**: Bubbles on scroll wheel. Unless `preventDefault()` is called, adjusts the nearest `scroll` ancestor's offset by `delta * (node.wheelStep ?? 3)` (clamped to `[0, maxScroll]`), unpinning from `Infinity` when scrolling up and firing `onScroll`.
+* **`onMouseMove(ctx, event)`**: Bubbles on motion events (enabled with `mouseDrag: true`).
+
+---
+
 ## 2. Focus Lifecycle Events
 
 * **`onFocus(ctx, { targetId })`**: Triggered when the element gains active input focus via `ctx.setFocus(id)`, `ctx.focusNext()`, or `ctx.focusPrev()`.

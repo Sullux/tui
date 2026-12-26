@@ -24,8 +24,9 @@ inner:
 
 ## Intrinsic Properties
 
-* **`inner`**: `array` — List of child nodes or span objects. Supports text nodes (with individual `fg`, `bg`, `bold`, `italic`, `underline`) as well as non-text controls (like `border` or `image`).
-* **`bold`** | **`underline`** | **`italic`**: `boolean` (default styles inherited by child spans).
+* **`inner`**: `array` — List of child nodes, span objects, or raw strings. Supports text nodes (with individual `fg`, `bg`, `bold`, `dim`, `italic`, `underline`, `invert`, `ansi`) as well as non-text controls (like `border` or `image`).
+* **`ansi`**: `boolean` — Parses embedded ANSI SGR escape sequences on string/text child items via `parseAnsiSpans`.
+* **`bold`** | **`dim`** | **`underline`** | **`italic`** | **`invert`**: `boolean` (default styles inherited by child spans).
 * **`fg`** / **`bg`**: `Color` (default colors inherited by child spans).
 
 ---

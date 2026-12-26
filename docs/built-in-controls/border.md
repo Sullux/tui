@@ -24,6 +24,7 @@ inner:
 
 * **`borderStyle`**: `'single'` | `'double'` | `'rounded'` (default: `'single'`).
 * **`borderFg`** / **`borderBg`**: `Color`.
+* **`clip`**: `boolean` — Clips child content inside the border frame when `true`.
 * Same intrinsic properties as `layout` (`padding`, `bg`, `inner`).
 
 ---

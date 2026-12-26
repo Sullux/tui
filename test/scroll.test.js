@@ -3,7 +3,7 @@ const assert = require('node:assert')
 const { Readable, Writable } = require('node:stream')
 const { solveLayout } = require('../lib/layout')
 const { ControlCompiler } = require('../lib/control')
-const { Tui } = require('../index')
+const { Tui, paintNode } = require('../index')
 const { adjustedScrollOffset, ensureVisibleTarget } = require('../lib/scroll-utils')
 
 test('scroll-utils - adjustedScrollOffset keeps visible items stationary and nudges clipped edges', () => {
@@ -236,4 +236,112 @@ test('scroll control - Tui preserves effectiveScroll when unpinning from Infinit
   }
 
   app.stop()
+})
+
+test('scroll & box - clip: true clips overflow in layout/border and scroll culls off-screen grandchildren', () => {
+  const renderedIds = []
+  const compiler = ControlCompiler({}, {}, {
+    spyCard: {
+      onMeasure: () => ({ width: 20, height: 2 }),
+      onLayout: () => {},
+      onRender: (node) => {
+        renderedIds.push(node.id)
+      },
+    },
+  })
+
+  const compiled = compiler.compileNode({
+    type: 'layout',
+    direction: 'vertical',
+    width: 20,
+    height: 10,
+    inner: [
+      {
+        id: 'clippedBorder',
+        type: 'border',
+        clip: true,
+        width: 8,
+        height: 3,
+        inner: [
+          {
+            type: 'text',
+            text: 'ABCDEFGHIJK',
+            width: 11,
+            height: 1,
+          },
+        ],
+      },
+      {
+        id: 'cullScroll',
+        type: 'scroll',
+        direction: 'vertical',
+        width: 20,
+        height: 4,
+        scroll: 4,
+        inner: [
+          {
+            type: 'layout',
+            direction: 'vertical',
+            inner: Array.from({ length: 6 }, (_, i) => ({
+              id: `card-${i}`,
+              type: 'spyCard',
+              height: 2,
+            })),
+          },
+        ],
+      },
+    ],
+  })
+
+  solveLayout(compiled, { x: 0, y: 0, width: 20, height: 10 })
+  const grid = Array.from({ length: 10 }, () =>
+    Array.from({ length: 20 }, () => ({ char: ' ', style: '' }))
+  )
+  paintNode(grid, compiled)
+
+  // Border at width 8 has inner width 6 (x=1..6), right border at x=7 must NOT be overwritten
+  assert.strictEqual(grid[1].slice(0, 8).map((c) => c.char).join(''), '│ABCDEF│')
+
+  // Scroll height=4 at scroll=4 covers content y=4..8 -> only card-2 (y=4..6) and card-3 (y=6..8) render
+  assert.deepStrictEqual(renderedIds, ['card-2', 'card-3'])
+})
+
+test('measureCache - reuses rich _flowItems and text measurements across ControlCompiler frames', () => {
+  const compiler = ControlCompiler()
+  let dynamicLabel = 'Unchanged'
+
+  const makeTree = () => ({
+    type: 'layout',
+    width: 20,
+    height: 10,
+    inner: [
+      {
+        id: 'cachedRich',
+        type: 'rich',
+        inner: [
+          { text: 'First ' },
+          { text: dynamicLabel, bold: true },
+        ],
+      },
+    ],
+  })
+
+  const frame1 = compiler.compileNode(makeTree())
+  solveLayout(frame1, { x: 0, y: 0, width: 20, height: 10 })
+  const rich1 = frame1.inner[0]
+  const flow1Texts = rich1._flowItems.map((i) => i.text)
+
+  // Frame 2 with identical content: hits cache
+  const frame2 = compiler.compileNode(makeTree())
+  solveLayout(frame2, { x: 0, y: 0, width: 20, height: 10 })
+  const rich2 = frame2.inner[0]
+  assert.deepStrictEqual(rich2._flowItems.map((i) => i.text), flow1Texts)
+  assert.strictEqual(rich2.box.height, rich1.box.height)
+
+  // Frame 3 with changed text: invalidates cache cleanly
+  dynamicLabel = 'Changed across multiple wrapped lines here'
+  const frame3 = compiler.compileNode(makeTree())
+  solveLayout(frame3, { x: 0, y: 0, width: 20, height: 10 })
+  const rich3 = frame3.inner[0]
+  assert.ok(rich3.box.height > rich1.box.height)
 })

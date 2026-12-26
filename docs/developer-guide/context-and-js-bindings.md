@@ -94,6 +94,8 @@ The `ctx` object passed as the first parameter to event handlers is a transactio
 * **`ctx.isWideChar(char)`**: Checks if a character occupies 2 terminal cells.
 * **`ctx.sanitizeText(text)`**: Strips invisible control characters.
 
+* **`parseAnsiSpans(input, baseStyle = {})`** (exported from `@sullux/tui`): Parses ANSI SGR escape sequences (`\x1b[...m`) into styled span objects `{ text, fg?, bg?, bold?, dim?, italic?, underline?, invert? }` while stripping non-SGR escape and control sequences safely.
+
 ### Type Normalizers
 Exposes normalization factories directly:
 * `ctx.parseMeasure`, `ctx.parseSize`, `ctx.parseMargin`, `ctx.parsePoint`, `ctx.parseBounds`, `ctx.parseOrientation`, `ctx.parseHAlign`, `ctx.parseVAlign`, `ctx.parseColor`.

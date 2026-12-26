@@ -43,6 +43,7 @@ inner:
   * **`undefined`** (default): Searches visible descendants for `ensureVisible: true` or `scrollIntoView: true`.
   * *Oversized targets:* If the target is larger than the viewport, `scroll` aligns the target's start (top/left) edge with the viewport start so headers remain visible.
 * **`scrollPadding`**: `number` (default: `0`) — Minimum cells of margin kept between an `ensureVisible` target and the viewport edge.
+* **`wheelStep`**: `number` (default: `3`) — Cells scrolled per mouse-wheel tick. When `scroll` is `Infinity`, wheeling up automatically unpins the viewport until wheeled back down to `maxScroll` or `scroll` transitions back to `Infinity`.
 * **`padding`**: `Margin` (inner padding space inside viewport bounds).
 * **`bg`**: `Color` (background color fill).
 * **`inner`**: `array` | `object` (nested child controls).
@@ -69,6 +70,7 @@ During the layout phase (`onLayout`), `scroll` automatically calculates and atta
 ## Supported Events
 
 * **Keyboard Input:** `onKeyPreview`, `onKey`, `onKeyBubble`
+* **Mouse Input:** `onMouseDown`, `onMouseUp`, `onClick`, `onWheel`, `onMouseMove`
 * **Focus Lifecycle:** `onFocus`, `onBlur`
 * **Control Lifecycle:** `onMeasure`, `onLayout`, `onRender`
-* **Viewport Events:** `onScroll(ctx, { scroll, effectiveScroll, maxScroll, contentSize })` — Fired during layout whenever `effectiveScroll` changes from the previous frame.
+* **Viewport Events:** `onScroll(ctx, { scroll, effectiveScroll, maxScroll, contentSize })` — Fired during layout whenever `effectiveScroll` changes from the previous frame (or immediately with `source: 'wheel'` on mouse wheel).

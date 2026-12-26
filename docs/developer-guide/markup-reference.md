@@ -54,7 +54,7 @@ inner:
     unread: { bold: true }
 ```
 
-When evaluated, the framework invokes the exported function passing `(ctx, args)` where `args` contains the resolved YAML object.
+When evaluated, the framework invokes the exported function passing `(ctx, args)` where `args` contains the resolved YAML object. Both file references (`$controller.js:fn`) and registered virtual modules (`$handlers:fn`) are supported in objects and `inner` arrays.
 
 ---
 

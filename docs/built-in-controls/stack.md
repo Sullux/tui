@@ -23,6 +23,7 @@ inner:
 
 * **`direction`**: `Orientation` (default: `'vertical'`).
 * **`padding`**: `Margin`
+* **`clip`**: `boolean` — Clips descendants to the stack inner box when `true`.
 * **`bg`**: `Color`
 * **`inner`**: `array` | `object`
 

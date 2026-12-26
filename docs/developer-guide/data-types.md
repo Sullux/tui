@@ -70,8 +70,8 @@ A directional configuration value. Resolves to:
 Determines background or foreground colors. Supports:
 * **`number`**: 32-bit ARGB integer.
 * **`string` (Hex)**: 24-bit Truecolor hex string (e.g. `'#7aa2f7'`).
-* **`string` (ANSI 4-bit)**: Color names (`'black'`, `'red'`, `'green'`, `'yellow'`, `'blue'`, `'magenta'`, `'cyan'`, `'white'`).
-* **`string` (ANSI 8-bit)**: Indices `'color16'` through `'color255'`.
+* **`string` (ANSI 4-bit)**: Color names (`'black'`, `'red'`, `'green'`, `'yellow'`, `'blue'`, `'magenta'`, `'cyan'`, `'white'`, `'default'`, plus bright variants `'brightBlack'` / `'gray'` / `'grey'`, `'brightRed'`, `'brightGreen'`, `'brightYellow'`, `'brightBlue'`, `'brightMagenta'`, `'brightCyan'`, `'brightWhite'`).
+* **`string` (ANSI 8-bit)**: Indices `'color0'` through `'color255'`.
 * **`array`**: Graded preference fallbacks (e.g. `['#7aa2f7', 'blue']`).
 
 ---

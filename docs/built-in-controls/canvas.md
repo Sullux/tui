@@ -24,6 +24,7 @@ inner:
 ## Intrinsic Properties
 
 * **`padding`**: `Margin` (inner padding space).
+* **`clip`**: `boolean` — Clips descendants to the canvas inner box when `true`.
 * **`bg`**: `Color` (background color fill).
 * **`inner`**: `array` | `object` (nested child controls).
 

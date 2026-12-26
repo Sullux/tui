@@ -247,4 +247,73 @@ test('Primitives - compiles inline SVG with variable substitution and rsvg-conve
   assert.strictEqual(grid[1][1].char, ' ')
 })
 
+test('Primitives - text with ansi: true respects wrap: false + alignment and wrap: true via rich', () => {
+  const compiler = ControlCompiler()
+
+  // 1. Default wrap: false preserves halign/valign and does not wrap
+  const singleNode = compiler.compileNode({
+    type: 'text',
+    ansi: true,
+    width: 10,
+    height: 3,
+    halign: 'center',
+    valign: 'middle',
+    text: '\x1b[31mHi\x1b[0m \x1b[32mTUI\x1b[0m',
+  })
+  solveLayout(singleNode, { x: 0, y: 0, width: 10, height: 3 })
+  const grid1 = createMockGrid(10, 3, '.')
+  paintNode(grid1, singleNode)
+
+  const row1 = grid1[1].map((c) => c.char).join('')
+  assert.strictEqual(row1, '..Hi TUI..')
+  assert.strictEqual(grid1[1][2].style, '\x1b[0m\x1b[31m')
+  assert.strictEqual(grid1[1][5].style, '\x1b[0m\x1b[32m')
+
+  // 2. wrap: true delegates to rich flow wrapping
+  const wrappedNode = compiler.compileNode({
+    type: 'layout',
+    width: 8,
+    height: 4,
+    inner: [
+      {
+        id: 'wrappedAnsi',
+        type: 'text',
+        ansi: true,
+        wrap: true,
+        width: 8,
+        height: 'content',
+        text: '\x1b[1;33mHello\x1b[0m \x1b[36mWorld\x1b[0m',
+      },
+    ],
+  })
+  solveLayout(wrappedNode, { x: 0, y: 0, width: 8, height: 4 })
+  const ansiText = wrappedNode.inner[0]
+  assert.strictEqual(ansiText.box.height, 2)
+  const grid2 = createMockGrid(8, 2, ' ')
+  paintNode(grid2, wrappedNode)
+  assert.strictEqual(grid2[0].map((c) => c.char).join('').trim(), 'Hello')
+  assert.strictEqual(grid2[0][0].style, '\x1b[0m\x1b[1m\x1b[33m')
+  assert.strictEqual(grid2[1].map((c) => c.char).join('').trim(), 'World')
+  assert.strictEqual(grid2[1][0].style, '\x1b[0m\x1b[36m')
+})
+
+test('Primitives - rich with ansi: true parses embedded SGR sequences in spans and strings', () => {
+  const compiler = ControlCompiler()
+  const compiled = compiler.compileNode({
+    type: 'rich',
+    ansi: true,
+    width: 12,
+    inner: [
+      '\x1b[2;35mDim\x1b[0m ',
+      { text: '\x1b[38;5;46mGo\x1b[0m' },
+    ],
+  })
+  solveLayout(compiled, { x: 0, y: 0, width: 12, height: 2 })
+  const grid = createMockGrid(12, 2, ' ')
+  paintNode(grid, compiled)
+  assert.strictEqual(grid[0].map((c) => c.char).join('').trim(), 'Dim Go')
+  assert.strictEqual(grid[0][0].style, '\x1b[0m\x1b[2m\x1b[35m')
+  assert.strictEqual(grid[0][4].style, '\x1b[0m\x1b[38;5;46m')
+})
+
 

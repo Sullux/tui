@@ -342,3 +342,36 @@ text: 'Hello Title'
   assert.strictEqual(result.main.inner[2].text, 'Button B')
   assert.strictEqual(result.main.inner[3].text, 'Footer')
 })
+
+test('Loader - resolves $virtualModule:fn invocations in arrays and objects', () => {
+  const mockFiles = {
+    [path.resolve('/app/virtual-inv.yaml')]: `
+type: layout
+inner:
+  - '$handlers:makeItems':
+      prefix: 'Row'
+      count: 2
+`,
+  }
+
+  const loader = LoaderFactory({
+    readFileSync: (filePath) => mockFiles[path.resolve(filePath)],
+    modules: {
+      handlers: {
+        makeItems: (ctx, args) => Array.from({ length: args.count }, (_, i) => ({
+          type: 'text',
+          text: `${args.prefix} ${i + 1}`,
+        })),
+      },
+    },
+  })
+
+  const rawTree = loader.loadFile('/app/virtual-inv.yaml')
+  const { ControlCompiler } = require('../lib/control')
+  const compiler = ControlCompiler()
+  const compiled = compiler.compileNode(rawTree)
+
+  assert.strictEqual(compiled.inner.length, 2)
+  assert.strictEqual(compiled.inner[0].text, 'Row 1')
+  assert.strictEqual(compiled.inner[1].text, 'Row 2')
+})

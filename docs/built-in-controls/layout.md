@@ -26,6 +26,7 @@ inner:
 
 * **`direction`**: `Orientation` (default: `'vertical'`). Accepts `'vertical'` (`'v'`) or `'horizontal'` (`'h'`).
 * **`padding`**: `Margin` (adds padding inside the container border bounds).
+* **`clip`**: `boolean` — When `true`, clips descendants to the container's inner box and culls off-screen children during rendering.
 * **`bg`**: `Color` (background color fill).
 * **`inner`**: `array` | `object` (nested child controls).
 

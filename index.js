@@ -4,7 +4,9 @@ const { ContextFactory } = require('./lib/context')
 const { ControlCompiler, Control } = require('./lib/control')
 const Tui = require('./lib/tui')
 const types = require('./lib/types')
-const { KEY, keyToChar, parseKeyPress, KeyHandler } = require('./lib/keyboard')
+const { KEY, keyToChar, parseKeyPress, parseInputChunk, KeyHandler } = require('./lib/keyboard')
+const { parseAnsiSpans, compileAnsiStyle } = require('./lib/ansi-style')
+const { parseSgrMouse } = require('./lib/mouse')
 const { handleInputKey, wordBoundaryLeft, wordBoundaryRight } = require('./lib/input-utils')
 
 const paintNode = (grid, node) => {
@@ -27,7 +29,11 @@ module.exports = {
   KEY,
   keyToChar,
   parseKeyPress,
+  parseInputChunk,
   KeyHandler,
+  parseAnsiSpans,
+  compileAnsiStyle,
+  parseSgrMouse,
   handleInputKey,
   wordBoundaryLeft,
   wordBoundaryRight,

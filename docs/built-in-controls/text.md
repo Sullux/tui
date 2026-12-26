@@ -22,10 +22,11 @@ valign: center
 ## Intrinsic Properties
 
 * **`text`** / **`value`**: `string` (supports `@` JS functions and `:` local variables).
+* **`ansi`**: `boolean` — Parses embedded ANSI SGR escape sequences (`\x1b[...m`) via `parseAnsiSpans`. Preserves `wrap: false` and alignment by default; when `wrap: true`, delegates to `rich` flow wrapping.
 * **`wrap`**: `boolean` (word-wraps text across whitespace boundaries based on width limits using `breakAfterChar`).
 * **`halign`**: `Alignment` (`'left'`, `'center'`, `'right'`).
 * **`valign`**: `Alignment` (`'top'`, `'center'`, `'bottom'`).
-* **`bold`** | **`underline`** | **`italic`**: `boolean`.
+* **`bold`** | **`dim`** | **`underline`** | **`italic`** | **`invert`**: `boolean`.
 * **`fg`** / **`bg`**: `Color`.
 
 ---
