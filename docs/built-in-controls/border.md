@@ -24,8 +24,13 @@ inner:
 
 * **`borderStyle`**: `'single'` | `'double'` | `'rounded'` (default: `'single'`).
 * **`borderFg`** / **`borderBg`**: `Color`.
+* **`tl`**, **`tr`**, **`bl`**, **`br`**, **`tc`**, **`bc`**, **`lc`**, **`rc`**: Optional character overrides; explicit `''` or `null` skips painting that slot so underlying cells stay visible.
+* **`tlStyle`**, **`trStyle`**, **`blStyle`**, **`brStyle`**, **`tcStyle`**, **`bcStyle`**, **`lcStyle`**, **`rcStyle`**: Optional per-part style objects compiled via `compileAnsiStyle`.
 * **`clip`**: `boolean` — Clips child content inside the border frame when `true`.
+* **`selectionBoundary`**: `boolean` — `border` nodes default to clamping text selection to their interior box; set `false` to opt out.
 * Same intrinsic properties as `layout` (`padding`, `bg`, `inner`).
+
+Mouse/drag events landing on the border perimeter include `ev.borderPart` (`'tl'`, `'tr'`, `'bl'`, `'br'`, `'top'`, `'bottom'`, `'left'`, `'right'`) and `ev.borderOffset`.
 
 ---
 

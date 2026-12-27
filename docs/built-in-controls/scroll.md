@@ -44,6 +44,8 @@ inner:
   * *Oversized targets:* If the target is larger than the viewport, `scroll` aligns the target's start (top/left) edge with the viewport start so headers remain visible.
 * **`scrollPadding`**: `number` (default: `0`) — Minimum cells of margin kept between an `ensureVisible` target and the viewport edge.
 * **`wheelStep`**: `number` (default: `3`) — Cells scrolled per mouse-wheel tick. When `scroll` is `Infinity`, wheeling up automatically unpins the viewport until wheeled back down to `maxScroll` or `scroll` transitions back to `Infinity`.
+* **`autoScrollOnDrag`**: `boolean` (default `true`) — Automatically scrolls the viewport when dragging a selection past the top or bottom edge, anchoring selection endpoints in content coordinates.
+* **`selectionBoundary`**: `boolean` — `scroll` nodes act as a text selection boundary by default; set `false` to opt out.
 * **`padding`**: `Margin` (inner padding space inside viewport bounds).
 * **`bg`**: `Color` (background color fill).
 * **`inner`**: `array` | `object` (nested child controls).

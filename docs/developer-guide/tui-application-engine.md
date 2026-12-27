@@ -13,7 +13,15 @@ Pass configuration options to the `Tui(options)` factory:
 * **`modules`** (`object`): Registered dictionary of in-memory virtual JavaScript modules to enable dependency injection without file I/O.
 * **`truecolor`** (`boolean`): Enables 24-bit Truecolor RGB escape output (defaults to `true`). Low-capability terminals automatically degrade to standard ANSI colors.
 * **`mouse`** (`boolean`): Enables SGR mouse tracking (`\x1b[?1000h\x1b[?1006h`) on `start()` and restores on exit (defaults to `true`).
-* **`mouseDrag`** (`boolean`): Enables button-drag mouse motion tracking (`\x1b[?1002h`) when `mouse` is enabled (defaults to `false`).
+* **`selectable`** (`boolean`): Enables built-in panel-aware text selection and copy (defaults to `true`).
+* **`mouseDrag`** (`boolean`): Controls SGR button-motion tracking (`\x1b[?1002h`). Enabled by default when `mouse !== false` and `selectable !== false`; set `mouseDrag: false` to disable.
+* **`multiClickMs`** (`number`): Maximum interval in ms for double/triple-click detection (defaults to `400`).
+* **`selectionStyle`** (`object`): Custom style object for selection highlights (defaults to `\x1b[7m` invert).
+* **`clearSelectionOnKey`** (`boolean`): Clears a completed selection on the next unhandled key event (defaults to `true`).
+* **`osc52`** (`boolean`): Emits OSC 52 clipboard escape sequences on copy (defaults to `true`).
+* **`clipboardFallback`** (`boolean`): Spawns OS clipboard helper (`pbcopy`/`wl-copy`/`xclip`/`xsel`) when running on a local TTY (defaults to `true` when `stdout === process.stdout && !SSH_TTY`).
+* **`copyToClipboard`** (`function`): Custom `(text, meta) => void` clipboard handler overriding OSC 52 and OS fallback.
+* **`onCopy`** (`function`): Callback `(ctx, meta) => void` fired whenever a selection is copied.
 * **`autoFocus`** (`boolean`): Automatically focuses the first focusable element on `start()` unless `state.focusedId` is set (defaults to `true`).
 * **`stdin`** (`Readable`): Standard input TTY stream (defaults to `process.stdin`).
 * **`stdout`** (`Writable`): Standard output TTY stream (defaults to `process.stdout`).

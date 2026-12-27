@@ -81,16 +81,15 @@ test('Mouse - parseSgrMouse and parseInputChunk decode clicks, wheel, motion, an
   assert.strictEqual(dragMove.y, 7)
 })
 
-test('Mouse - Tui enables and restores SGR mouse modes (default, disabled, and mouseDrag)', async () => {
+test('Mouse - Tui enables and restores SGR mouse modes (default, disabled, mouseDrag: false, selectable: false)', async () => {
   const stdin1 = createMockStdin()
   const stdout1 = createMockStdout()
   const app1 = Tui({ view: { type: 'text', text: 'Hi' }, stdin: stdin1, stdout: stdout1 })
   app1.start()
   await waitTick()
-  assert.ok(stdout1.data.includes('\x1b[?1000h\x1b[?1006h'))
-  assert.ok(!stdout1.data.includes('\x1b[?1002h'))
+  assert.ok(stdout1.data.includes('\x1b[?1000h\x1b[?1006h\x1b[?1002h'))
   app1.stop()
-  assert.ok(stdout1.data.includes('\x1b[?1006l\x1b[?1000l'))
+  assert.ok(stdout1.data.includes('\x1b[?1002l\x1b[?1006l\x1b[?1000l'))
 
   const stdin2 = createMockStdin()
   const stdout2 = createMockStdout()
@@ -102,12 +101,23 @@ test('Mouse - Tui enables and restores SGR mouse modes (default, disabled, and m
 
   const stdin3 = createMockStdin()
   const stdout3 = createMockStdout()
-  const app3 = Tui({ view: { type: 'text', text: 'Hi' }, stdin: stdin3, stdout: stdout3, mouseDrag: true })
+  const app3 = Tui({ view: { type: 'text', text: 'Hi' }, stdin: stdin3, stdout: stdout3, mouseDrag: false })
   app3.start()
   await waitTick()
-  assert.ok(stdout3.data.includes('\x1b[?1000h\x1b[?1006h\x1b[?1002h'))
+  assert.ok(stdout3.data.includes('\x1b[?1000h\x1b[?1006h'))
+  assert.ok(!stdout3.data.includes('\x1b[?1002h'))
   app3.stop()
-  assert.ok(stdout3.data.includes('\x1b[?1002l\x1b[?1006l\x1b[?1000l'))
+  assert.ok(stdout3.data.includes('\x1b[?1006l\x1b[?1000l'))
+  assert.ok(!stdout3.data.includes('\x1b[?1002l'))
+
+  const stdin4 = createMockStdin()
+  const stdout4 = createMockStdout()
+  const app4 = Tui({ view: { type: 'text', text: 'Hi' }, stdin: stdin4, stdout: stdout4, selectable: false })
+  app4.start()
+  await waitTick()
+  assert.ok(stdout4.data.includes('\x1b[?1000h\x1b[?1006h'))
+  assert.ok(!stdout4.data.includes('\x1b[?1002h'))
+  app4.stop()
 })
 
 test('Mouse - hit-testing respects reverse paint order, visibility, disabled, and click/focus/input cursor', async () => {

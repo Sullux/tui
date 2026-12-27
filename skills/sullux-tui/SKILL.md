@@ -21,7 +21,11 @@ const app = Tui({
   state: { focusedId: 'chatInput' },      // optional initial state
   truecolor: true,                        // 24-bit RGB output (default true; degrades safely)
   mouse: true,                            // SGR mouse & wheel tracking (default true)
-  mouseDrag: false,                       // button-drag mouse motion tracking (default false)
+  selectable: true,                       // panel-aware drag/multi-click selection & copy (default true)
+  mouseDrag: true,                        // SGR button-motion \x1b[?1002h (default true when selectable/mouse)
+  multiClickMs: 400,                      // double/triple-click threshold ms (default 400)
+  clearSelectionOnKey: true,              // clear completed selection on unhandled key (default true)
+  onCopy: (ctx, meta) => {},              // hook fired after clipboard copy ({ text, chars, lines, mode, rect, source })
   autoFocus: true,                        // auto-focus first focusable node (default true)
   stdin: process.stdin,                   // optional stream overrides (e.g. testing)
   stdout: process.stdout,
@@ -81,7 +85,7 @@ All controls inherit styling (`fg`, `bg`, `bold`, `dim`, `italic`, `underline`, 
 * **`stack`**: Same as `layout` (`direction` default `'vertical'`, `padding`, `bg`, `inner`), except primary and cross axes default to `'content'`.
 * **`canvas`**: Absolute positioning container (`padding`, `bg`, `inner`). Children use `x`, `y`, `width`, `height` relative to parent inner box.
 * **`wrap`**: Wrapping flow container (`direction`: `'horizontal'` default wraps rows downward; `'vertical'` wraps columns rightward), `padding`, `bg`, `inner`.
-* **`border`**: Frame box (`borderStyle`: `'single'` | `'double'` | `'rounded'`, `borderFg`, `borderBg`, `padding`, `bg`, `inner`) that automatically insets child coordinates by 1 cell on each side.
+* **`border`**: Frame box (`borderStyle`: `'single'` | `'double'` | `'rounded'`, `borderFg`, `borderBg`, `tl`/`tr`/`bl`/`br`/`tc`/`bc`/`lc`/`rc` — pass `''`/`null` for transparent slots — plus `tlStyle`..`rcStyle`, `clip: boolean`, `selectionBoundary: boolean`, `padding`, `bg`, `inner`) that automatically insets child coordinates by 1 cell on each side. Hit-testing attaches `ev.borderPart` & `ev.borderOffset`.
 * **`scroll`**: Clipped viewport with automatic scroll clamping and redraw persistence.
   * **`id`**: When set, `ControlCompiler` preserves `effectiveScroll` across redraws whenever `scroll` is `undefined` (enables seamless unpinning from `Infinity`).
   * **`direction`**: `'vertical'` (`'v'`, default) | `'horizontal'` (`'h'`).
@@ -89,12 +93,13 @@ All controls inherit styling (`fg`, `bg`, `bold`, `dim`, `italic`, `underline`, 
   * **`ensureVisible`**: `string` (matches any visible descendant `id`, including nested children) | `number` (direct child index) | `{ id | tag | match }` | `false` (disables) | `undefined` (scans descendants for `ensureVisible: true` or `scrollIntoView: true`). Skips `isVisible: false` and nested `scroll` interiors; aligns oversized targets' start edge to viewport start.
   * **`scrollPadding`**: `number` (default `0`) — minimum margin kept between `ensureVisible` target and viewport edge.
   * **`wheelStep`**: `number` (default `3`) — cells per mouse-wheel tick; wheeling up when `scroll: Infinity` auto-unpins until wheeled back to `maxScroll` or re-pinned.
+  * **`autoScrollOnDrag`**: `boolean` (default `true`) — edge auto-scrolling during drag selection in content coordinates.
   * **Node metadata** (available after layout): `node.contentSize` (`{ width, height }`), `node.maxScroll`, `node.effectiveScroll`.
   * **Event**: `onScroll(ctx, { scroll, effectiveScroll, maxScroll, contentSize, source? })` fires when `effectiveScroll` changes.
 
 ### Content & Input Controls
 * **`text`**: Aligned/wrapped text (`text` / `value`, `ansi: boolean`, `wrap: boolean`, `halign`, `valign`, `bold`, `dim`, `italic`, `underline`, `invert`, `fg`, `bg`). Defaults to `'content'` size; `ansi: true` parses `\x1b[...m` via `parseAnsiSpans` (preserving `wrap: false` and alignment by default; delegating to `rich` when `wrap: true`).
-* **`rich`**: Inline flow paragraph (`inner` array of span objects `{ text, fg, bg, bold, dim, italic, underline, invert, ansi }`, strings, and/or inline controls like `border`/`image`). Set `ansi: true` to parse SGR sequences across child items. Inherits parent `fg`/`bg`/style traits and wraps cleanly across lines.
+* **`rich`**: Inline flow paragraph (`inner` array of span objects `{ text, fg, bg, bold, dim, italic, underline, invert, ansi, sourceRange, mdWrap }`, strings, and/or inline controls like `border`/`image`; optional `sourceText` & `copyMarkdown`). Set `ansi: true` to parse SGR sequences across child items. Inherits parent `fg`/`bg`/style traits and wraps cleanly without emitting artificial `\n`s on copy.
 * **`input`**: Single-line or auto-growing multi-line editor (automatically focusable unless `focusable: false`).
   * **Core**: `id` (required to preserve `value`, `cursor`, `scrollX`, `scrollY` across redraws), `value` / `text`, `cursor` (0-indexed), `placeholder`, `placeholderStyle` (`{ fg, bg, italic, bold, ... }`), `mask` (e.g. `'*'`), `maxLength`, `readOnly` / `disabled`.
   * **Wrapping & Submit**: `multiline` (`false` default), `wrap` (`false` default; pairs with `height: content`), `maxHeight` (cap when auto-growing), `submitMode` (`'enter'` default: `Enter` submits & `Shift/Alt+Enter` inserts `\n`; `'ctrl+enter'`: `Enter` inserts `\n` & `Ctrl+Enter` submits), `clearOnSubmit` (`true` default).
@@ -120,7 +125,8 @@ All controls inherit styling (`fg`, `bg`, `bold`, `dim`, `italic`, `underline`, 
 * **Keyboard three-phase dispatch**: `onKeyPreview` (root -> target capture) -> `onKey` (focused target) -> `onKeyBubble` (target -> root bubble).
 * **Keyboard event payload**: `{ key, char, ctrl, alt, shift, sequence, targetId, stopPropagation(), preventDefault() }`. Bracketed pastes arrive as `key === 'paste'` with `event.text`.
 * **Exit keys**: Unhandled `ctrl+c` and `ctrl+q` stop the `Tui` app; calling `event.preventDefault()` or `event.stopPropagation()` cancels exit.
-* **Mouse & wheel dispatch**: SGR sequences hit-test `vdomRoot` front-to-back (respecting `isVisible`, `disabled`, and `clip`) and bubble `onMouseDown`, `onMouseUp`, `onClick` (matching down+up on same node), `onWheel`, and `onMouseMove` with `{ type, x, y, button, delta, axis?, shift, alt, ctrl, target, targetId, stopPropagation(), preventDefault() }`. Default left `mousedown` focuses nearest focusable ancestor (and positions `input` cursor); default `wheel` scrolls nearest `scroll` ancestor.
+* **Mouse, multi-click, DnD & wheel dispatch**: SGR sequences hit-test `vdomRoot` front-to-back (respecting `isVisible`, `disabled`, and `clip`, plus `borderPart`/`borderOffset` on `border` edges) and bubble `onMouseDown`, `onMouseUp`, `onClick`, `onDoubleClick` (word select fallback), `onTripleClick` (unwrapped paragraph select fallback), `onDragStart`/`onDragMove`/`onDragOver`/`onDrop`/`onDragEnd` (call `ev.preventDefault()` or `draggable: true` for custom DnD; otherwise panel-bounded text selection runs, `Alt+drag` for rect mode), `onWheel`, and `onMouseMove`. Copies emit OSC 52 + optional `onCopy(ctx, meta)`.
+* **Programmatic pointer & virtual cursor (`ctx`)**: `setVirtualCursor`, `moveVirtualCursor`, `getVirtualCursor`, `pointerDown`, `pointerMove`, `pointerUp`, `cancelPointer`, `setSelectionMode('flow'|'rect')`, `getSelectionMode`, `selectNode`, `copySelection`, `clearSelection`, `getSelection`.
 
 ---
 
