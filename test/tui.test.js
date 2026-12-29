@@ -73,6 +73,15 @@ test('Tui Factory - can initialize, start and cleanly stop with mock streams', a
   assert.strictEqual(exited, true)
   assert.strictEqual(exitErr, null)
   assert.ok(stdout.data.includes('\x1b[?1049l') || stdout.data.includes('\u001b[?1049l')) // Restored main screen buffer
+
+  // Verify keyboard/paste modes are reset BEFORE leaving the alternate screen
+  const altExitIdx = stdout.data.lastIndexOf('\x1b[?1049l')
+  const kittyPopIdx = stdout.data.lastIndexOf('\x1b[<u')
+  const modifyResetIdx = stdout.data.lastIndexOf('\x1b[>4;0m')
+  const pasteOffIdx = stdout.data.lastIndexOf('\x1b[?2004l')
+  assert.ok(kittyPopIdx >= 0 && kittyPopIdx < altExitIdx, 'expected \\x1b[<u before \\x1b[?1049l')
+  assert.ok(modifyResetIdx >= 0 && modifyResetIdx < altExitIdx, 'expected \\x1b[>4;0m before \\x1b[?1049l')
+  assert.ok(pasteOffIdx >= 0 && pasteOffIdx < altExitIdx, 'expected \\x1b[?2004l before \\x1b[?1049l')
 })
 
 test('Tui Factory - supports virtual modules and dynamically resolves variables on redraw', async () => {
